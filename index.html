@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML Sultan Store</title>
+
+<style>
+:root{--main:#ff6a00;--bg:#fff7ed}
+body{margin:0;font-family:sans-serif;background:var(--bg)}
+
+header{
+  background:var(--main);
+  color:white;
+  padding:12px;
+  display:flex;
+  justify-content:space-between;
+}
+
+.cart{
+  background:red;
+  border-radius:50%;
+  padding:2px 6px;
+  font-size:12px;
+}
+
+.hero{
+  background:linear-gradient(45deg,#ff6a00,#ff9a3c);
+  color:white;
+  text-align:center;
+  padding:15px;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+  padding:10px;
+}
+
+.card{
+  background:white;
+  border-radius:12px;
+  overflow:hidden;
+  box-shadow:0 4px 10px rgba(0,0,0,0.1);
+  position:relative;
+}
+
+.badge{
+  position:absolute;
+  top:5px;left:5px;
+  background:red;color:white;
+  font-size:10px;
+  padding:3px 6px;
+  border-radius:5px;
+}
+
+.card img{width:100%;height:120px;object-fit:cover}
+.card-body{padding:8px}
+
+.price{color:var(--main);font-weight:bold}
+.old{text-decoration:line-through;font-size:12px;color:gray}
+.rating{color:gold;font-size:12px}
+.stock{font-size:12px;color:red}
+
+button{
+  width:100%;
+  padding:8px;
+  margin-top:5px;
+  border:none;
+  border-radius:8px;
+  font-weight:bold;
+}
+
+.btn-cart{background:#fb923c;color:white}
+.btn-buy{background:#16a34a;color:white}
+
+#auth input{
+  width:100%;
+  padding:10px;
+  margin:5px 0;
+  border-radius:8px;
+  border:1px solid #ccc;
+}
+
+.row{display:flex;gap:5px}
+
+.toast,.notif{
+  position:fixed;
+  left:50%;
+  transform:translateX(-50%);
+  background:var(--main);
+  color:white;
+  padding:10px;
+  border-radius:10px;
+  display:none;
+}
+
+.toast{bottom:20px}
+.notif{top:20px}
+
+.cart-item{
+  background:white;
+  padding:8px;
+  border-radius:8px;
+  margin:5px 0;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<b>🔥 ML Sultan</b>
+<div>🛒 <span id="count" class="cart">0</span></div>
+</header>
+
+<!-- LOGIN -->
+<div style="padding:10px" id="auth">
+<h3>Login / Daftar</h3>
+
+<input id="user" placeholder="Username">
+
+<div class="row">
+<input id="pass" type="password" placeholder="Password min 6">
+<button onclick="toggle()">👁️</button>
+</div>
+
+<button onclick="register()">Daftar</button>
+<button onclick="login()">Login</button>
+<p id="msg"></p>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+
+<!-- FLASH SALE (HANYA SETELAH LOGIN) -->
+<div class="hero" id="flash">
+<h3>⚡ Flash Sale Berakhir:</h3>
+<div id="timer">05:00</div>
+</div>
+
+<div id="produk" class="grid"></div>
+
+<div style="padding:10px">
+<h3>Keranjang</h3>
+<div id="cart"></div>
+<button onclick="checkout()">Checkout</button>
+<button onclick="logout()">Logout</button>
+</div>
+
+</div>
+
+<div id="toast" class="toast">Ditambahkan!</div>
+<div id="notif" class="notif"></div>
+
+<script>
+let users = JSON.parse(localStorage.getItem('users')) || []
+let session = localStorage.getItem('session')
+let cart=[]
+
+const WA="628123456789"
+
+// DATA PRODUK
+const data=[
+{name:"ML 300 Skin Sultan",price:200000,old:350000,img:"https://via.placeholder.com/300",stok:3},
+{name:"ML Mythic Full Hero",price:150000,old:250000,img:"https://via.placeholder.com/300",stok:2}
+]
+
+// AUTO LOGIN
+if(session){
+showApp()
+}
+
+// SHOW APP
+function showApp(){
+auth.style.display='none'
+app.style.display='block'
+load()
+startTimer()
+startNotif()
+}
+
+// SHOW PASSWORD
+function toggle(){
+pass.type=pass.type=='password'?'text':'password'
+}
+
+// REGISTER
+function register(){
+let u=user.value.trim()
+let p=pass.value.trim()
+
+if(!u||!p) return msg.innerText="Isi semua"
+if(p.length<6) return msg.innerText="Min 6 karakter"
+if(users.find(x=>x.u==u)) return msg.innerText="Sudah ada"
+
+users.push({u,p})
+localStorage.setItem('users',JSON.stringify(users))
+msg.innerText="Berhasil daftar"
+}
+
+// LOGIN
+function login(){
+let u=user.value.trim()
+let p=pass.value.trim()
+
+if(!u||!p) return msg.innerText="Isi semua"
+
+let f=users.find(x=>x.u==u&&x.p==p)
+if(!f) return msg.innerText="Login gagal"
+
+localStorage.setItem('session',u)
+showApp()
+}
+
+// LOGOUT
+function logout(){
+localStorage.removeItem('session')
+location.reload()
+}
+
+// LOAD PRODUK
+function load(){
+let div=document.getElementById('produk')
+div.innerHTML=''
+
+data.forEach((p,i)=>{
+div.innerHTML+=`
+<div class="card">
+<div class="badge">HOT 🔥</div>
+<img src="${p.img}">
+<div class="card-body">
+<h4>${p.name}</h4>
+<div class="rating">★★★★★ (4.9)</div>
+<div class="old">Rp ${p.old}</div>
+<div class="price">Rp ${p.price}</div>
+<div class="stock">Sisa ${p.stok} akun!</div>
+
+<button class="btn-cart" onclick="add(${i})">+ Keranjang</button>
+<button class="btn-buy" onclick="buy(${i})">Beli Sekarang</button>
+</div>
+</div>`
+})
+}
+
+// ADD CART
+function add(i){
+if(data[i].stok<=0) return alert("Stok habis")
+
+cart.push(data[i])
+data[i].stok--
+
+render()
+load()
+
+count.innerText=cart.length
+toastShow()
+
+document.getElementById('cart').scrollIntoView({behavior:'smooth'})
+}
+
+// RENDER
+function render(){
+let div=document.getElementById('cart')
+div.innerHTML=''
+cart.forEach(x=>{
+div.innerHTML+=`<div class="cart-item">${x.name}</div>`
+})
+}
+
+// TOAST
+function toastShow(){
+toast.style.display='block'
+setTimeout(()=>toast.style.display='none',1500)
+}
+
+// BUY
+function buy(i){
+let nama=prompt("Nama kamu:")
+if(!nama) return
+
+let p=data[i]
+let msg=`Halo kak, saya ${nama} mau beli:
+${p.name}
+Rp ${p.price}`
+
+window.location.href=`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`
+}
+
+// CHECKOUT
+function checkout(){
+if(cart.length==0) return alert("Kosong")
+
+let nama=prompt("Nama kamu:")
+if(!nama) return
+
+let total=cart.reduce((a,b)=>a+b.price,0)
+let detail=cart.map(x=>"- "+x.name).join("\\n")
+
+let msg=`Halo kak, saya ${nama} mau checkout:
+${detail}
+Total Rp ${total}`
+
+window.location.href=`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`
+
+cart=[]
+render()
+count.innerText=0
+}
+
+// TIMER (HANYA SETELAH LOGIN)
+function startTimer(){
+let t=300
+setInterval(()=>{
+if(t<=0) return
+t--
+let m=Math.floor(t/60)
+let s=t%60
+timer.innerText=`${m}:${s<10?'0':''}${s}`
+},1000)
+}
+
+// NOTIF (HANYA SETELAH LOGIN)
+function startNotif(){
+const namaList=["Budi","Andi","Siti","Rina","Dimas"]
+setInterval(()=>{
+let n=namaList[Math.floor(Math.random()*namaList.length)]
+let p=data[Math.floor(Math.random()*data.length)]
+
+notif.innerText=`${n} baru saja membeli ${p.name}`
+notif.style.display='block'
+
+setTimeout(()=>notif.style.display='none',3000)
+},7000)
+}
+</script>
+
+</body>
+</html>
